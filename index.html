@@ -2,7 +2,7 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#080d20">
 <meta property="og:type" content="website">
 <meta property="og:title" content="دعوت‌نامه HAMI">
@@ -14,36 +14,37 @@
 <meta name="twitter:title" content="دعوت‌نامه HAMI">
 <meta name="twitter:description" content="مشاهده دعوت‌نامه HAMI">
 <meta name="twitter:image" content="https://picsum.photos/seed/hami-invite-preview/1200/630">
-<title>HAMI</title>
-
+<title>دعوت‌نامه HAMI</title>
 <style>
 *{box-sizing:border-box}
 html,body{
- margin:0;width:100%;height:100%;overflow:hidden;
+ margin:0;width:100%;min-height:100%;
  background:radial-gradient(ellipse at 50% 35%,#142b59,#080d20 68%,#030611);
- font-family:Arial,sans-serif
+ color:white;font-family:Arial,sans-serif
 }
-#photoLink{display:block;width:100%;height:100%}
-#invitePhoto{display:block;width:100%;height:100%;object-fit:cover}
+#photoLink{display:none;width:100%;min-height:100vh}
+#invitePhoto{display:block;width:100%;min-height:100vh;object-fit:cover}
 #screen{
- display:none;width:100%;height:100%;padding:24px;
- flex-direction:column;align-items:center;justify-content:center;gap:48px
+ display:none;min-height:100vh;padding:28px;
+ flex-direction:column;align-items:center;justify-content:center;gap:25px;
+ text-align:center
 }
 #logo{width:142px;height:142px;filter:drop-shadow(0 0 22px #168cff99)}
-#approve{
- width:min(82vw,340px);min-height:64px;border:1px solid #6c8cff;
- border-radius:18px;color:white;font-size:23px;font-weight:bold;
+h1{font-size:27px;margin:0}
+p{font-size:16px;line-height:2;color:#d4e4ff;max-width:440px}
+#openApp{
+ width:min(86vw,350px);min-height:62px;border:1px solid #6c8cff;
+ border-radius:18px;color:white;font-size:20px;font-weight:bold;
  background:linear-gradient(100deg,#168fff,#5738e8);
  box-shadow:0 0 28px #315dff66;cursor:pointer
 }
-#approve:disabled{opacity:.55}
-[hidden]{display:none!important}
+#error{color:#ffb6b6}
 </style>
 </head>
-
 <body>
-<a id="photoLink" href="#">
- <img id="invitePhoto" alt="">
+
+<a id="photoLink">
+ <img id="invitePhoto" alt="دعوت‌نامه HAMI">
 </a>
 
 <main id="screen">
@@ -63,187 +64,63 @@ html,body{
   <path d="M63 119c0-14 7-22 17-22s17 8 17 22"
    fill="none" stroke="#18caff" stroke-width="8" stroke-linecap="round"/>
  </svg>
- <button id="approve" type="button" disabled>تأیید</button>
+ <h1>دعوت‌نامه HAMI</h1>
+ <p id="message">برای ادامه و بررسی دعوت‌نامه، برنامه HAMI را باز کن.</p>
+ <button id="openApp" type="button">باز کردن برنامه HAMI</button>
+ <p id="error" hidden></p>
 </main>
 
 <script>
 "use strict";
 
-const SUPABASE_URL = "https://ltkflewovjvfqfiabklx.supabase.co";
-const SUPABASE_KEY = "sb_publishable_o4XcgPgw7P3oxVZdXGBHAw_pSzbdgMT";
-
 const params = new URLSearchParams(location.search);
 const token = params.get("token") || "";
-const webMode = params.get("web") === "1";
+const photoMode = params.get("photo") === "1";
+const noApp = params.get("noapp") === "1";
 
 const photoLink = document.getElementById("photoLink");
 const photo = document.getElementById("invitePhoto");
 const screen = document.getElementById("screen");
-const approve = document.getElementById("approve");
+const message = document.getElementById("message");
+const openApp = document.getElementById("openApp");
+const error = document.getElementById("error");
 
-let requestId = "";
-let busy = false;
+const validToken = /^[A-Za-z0-9_-]{40,50}$/.test(token);
 
-async function api(url, body, accessToken) {
- const headers = {
-  "apikey": SUPABASE_KEY,
-  "Content-Type": "application/json"
- };
-
- if (accessToken) {
-  headers.Authorization = "Bearer " + accessToken;
- }
-
- const response = await fetch(url, {
-  method: "POST",
-  headers,
-  body: JSON.stringify(body)
- });
-
- const raw = await response.text();
- let data;
-
- try {
-  data = JSON.parse(raw);
- } catch (_) {
-  data = raw;
- }
-
- if (!response.ok) {
-  const detail = data && typeof data === "object"
-   ? (data.message || data.msg || data.error_description || data.error)
-   : data;
-
-  throw new Error(detail || "پاسخ سرور معتبر نیست.");
- }
-
- return data;
-}
-
-async function respond(accepted) {
- if (busy || !requestId) return;
-
- busy = true;
- approve.disabled = true;
-
- try {
-  await api(
-   SUPABASE_URL + "/rest/v1/rpc/hami_respond_connection_request",
-   {
-    p_request_id: requestId,
-    p_approve: accepted
-   },
-   window.hamiAccessToken
-  );
- } catch (error) {
-  busy = false;
-  approve.disabled = false;
- }
-}
-
-async function beginWebFlow() {
- if (busy) return;
-
- busy = true;
- approve.disabled = true;
-
- if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) {
-  return;
- }
-
- try {
-  const auth = await api(
-   SUPABASE_URL + "/auth/v1/signup",
-   {},
-   null
-  );
-
-  if (!auth || !auth.access_token) {
-   throw new Error("Anonymous authentication failed.");
-  }
-
-  window.hamiAccessToken = auth.access_token;
-
-  const digest = await crypto.subtle.digest(
-   "SHA-256",
-   new TextEncoder().encode(token)
-  );
-
-  const hash = Array.from(new Uint8Array(digest))
-   .map(b => b.toString(16).padStart(2, "0"))
-   .join("");
-
-  const used = await api(
-   SUPABASE_URL + "/rest/v1/rpc/hami_use_invite",
-   { p_code_hash: hash },
-   auth.access_token
-  );
-
-  requestId = typeof used === "string"
-   ? used
-   : (used && used.request_id) || "";
-
-  if (!requestId) {
-   throw new Error("Request ID was not returned.");
-  }
-
-  busy = false;
-  approve.disabled = false;
-
- } catch (error) {
-  busy = false;
-  approve.disabled = true;
- }
-}
-
-photo.src = "https://picsum.photos/seed/" +
- encodeURIComponent(token || "hami-invalid") + "/1200/2000";
-
-if (token && !webMode) {
+function appIntent() {
  const fallback = new URL(location.href);
- fallback.searchParams.set("web", "1");
+ fallback.searchParams.set("noapp", "1");
 
- photoLink.href =
-  "intent://invite/" + encodeURIComponent(token) +
+ return "intent://invite/" + encodeURIComponent(token) +
   "#Intent;scheme=hami;package=com.hami.app;" +
   "S.browser_fallback_url=" +
   encodeURIComponent(fallback.toString()) + ";end";
-} else {
- photoLink.href = "#";
 }
 
-let inviteAppOpened = false;
-document.addEventListener("visibilitychange", () => {
- if (document.visibilityState === "hidden") inviteAppOpened = true;
-});
-window.addEventListener("pagehide", () => {
- inviteAppOpened = true;
-}, { once: true });
+function openHami() {
+ if (!validToken) return;
+ location.href = appIntent();
+}
 
-photoLink.addEventListener("click", event => {
- if (webMode || !token) {
-  event.preventDefault();
-  return;
- }
-
- const fallback = new URL(location.href);
- fallback.searchParams.set("web", "1");
- inviteAppOpened = false;
-
- setTimeout(() => {
-  if (!inviteAppOpened && document.visibilityState === "visible") {
-   location.assign(fallback.toString());
-  }
- }, 1500);
-});
-
-approve.addEventListener("click", () => respond(true));
-
-if (webMode) {
- photoLink.hidden = true;
+if (!validToken) {
  screen.style.display = "flex";
- beginWebFlow();
+ message.textContent = "توکن دعوت معتبر نیست یا در نشانی وجود ندارد.";
+ openApp.hidden = true;
+} else if (noApp) {
+ screen.style.display = "flex";
+ message.textContent =
+  "برنامه HAMI باز نشد. مطمئن شو برنامه روی این گوشی نصب شده است و دوباره تلاش کن.";
+ openApp.textContent = "تلاش دوباره";
+} else if (photoMode) {
+ photo.src = "https://picsum.photos/seed/" +
+  encodeURIComponent(token) + "/1200/2000";
+ photoLink.href = appIntent();
+ photoLink.style.display = "block";
+} else {
+ screen.style.display = "flex";
 }
+
+openApp.addEventListener("click", openHami);
 </script>
 </body>
 </html>
