@@ -7,13 +7,9 @@
 <meta property="og:type" content="website">
 <meta property="og:title" content="دعوت‌نامه HAMI">
 <meta property="og:description" content="برای مشاهده و بررسی دعوت‌نامه HAMI لمس کنید.">
-<meta property="og:image" content="https://picsum.photos/seed/hami-invite-preview/1200/630">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="دعوت‌نامه HAMI">
 <meta name="twitter:description" content="مشاهده دعوت‌نامه HAMI">
-<meta name="twitter:image" content="https://picsum.photos/seed/hami-invite-preview/1200/630">
 <title>دعوت‌نامه HAMI</title>
 <style>
 *{box-sizing:border-box}
@@ -39,6 +35,7 @@ p{font-size:16px;line-height:2;color:#d4e4ff;max-width:440px}
  box-shadow:0 0 28px #315dff66;cursor:pointer
 }
 #error{color:#ffb6b6}
+#screen h1,#screen p{display:none!important}
 </style>
 </head>
 <body>
@@ -66,7 +63,7 @@ p{font-size:16px;line-height:2;color:#d4e4ff;max-width:440px}
  </svg>
  <h1>دعوت‌نامه HAMI</h1>
  <p id="message">برای ادامه و بررسی دعوت‌نامه، برنامه HAMI را باز کن.</p>
- <button id="openApp" type="button">باز کردن برنامه HAMI</button>
+ <button id="openApp" type="button">تأیید</button>
  <p id="error" hidden></p>
 </main>
 
@@ -110,7 +107,7 @@ if (!validToken) {
  screen.style.display = "flex";
  message.textContent =
   "برنامه HAMI باز نشد. مطمئن شو برنامه روی این گوشی نصب شده است و دوباره تلاش کن.";
- openApp.textContent = "تلاش دوباره";
+ openApp.textContent = "تأیید";
 } else if (photoMode) {
  photo.src = "https://picsum.photos/seed/" +
   encodeURIComponent(token) + "/1200/2000";
