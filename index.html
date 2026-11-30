@@ -1,86 +1,281 @@
-
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
   <meta name="theme-color" content="#080d20">
-  <title>دعوت به HAMI</title>
+  <title>HAMI</title>
   <style>
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      min-height: 100vh;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #080d20;
+      font-family: Arial, sans-serif;
+    }
+    #photoLink {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+    #invitePhoto {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    #dialog[hidden] { display: none; }
+    #dialog {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 24px;
-      background: radial-gradient(circle at top, #20205a, #080d20 65%);
-      color: white;
-      font-family: Arial, sans-serif;
+      padding: 22px;
+      background: rgba(0,0,0,.72);
     }
-    .card {
+    .panel {
       width: 100%;
-      max-width: 420px;
-      padding: 36px 24px;
+      max-width: 380px;
+      padding: 24px;
+      border-radius: 20px;
+      color: #fff;
       text-align: center;
-      background: rgba(17, 25, 55, .94);
-      border: 1px solid #4445a0;
-      border-radius: 26px;
+      background: #111933;
+      border: 1px solid #6255c8;
       box-shadow: 0 0 35px #3936a044;
     }
-    .logo {
-      width: 90px;
-      height: 90px;
-      margin: 0 auto 20px;
-      display: grid;
-      place-items: center;
-      border-radius: 25px;
-      background: linear-gradient(135deg, #287dff, #873de8);
-      font-size: 58px;
-      font-weight: bold;
+    #message {
+      line-height: 2;
+      font-size: 16px;
+      margin: 0 0 20px;
     }
-    h1 { color: #a9a0ff; font-size: 30px; }
-    p { color: #d0d2e8; line-height: 2; }
-    .button {
-      display: block;
-      margin-top: 28px;
-      padding: 16px;
-      border-radius: 14px;
-      background: linear-gradient(90deg, #287dff, #873de8);
+    .actions {
+      display: flex;
+      gap: 12px;
+    }
+    button {
+      flex: 1;
+      min-height: 48px;
+      border: 0;
+      border-radius: 12px;
       color: white;
-      text-decoration: none;
+      font-size: 15px;
       font-weight: bold;
-      font-size: 17px;
+      cursor: pointer;
     }
-    .note { margin-top: 22px; font-size: 12px; color: #9298bd; }
+    #approve { background: linear-gradient(90deg,#287dff,#594de0); }
+    #reject, #close { background: #343c59; }
+    button:disabled { opacity: .5; }
   </style>
 </head>
 <body>
-  <main class="card">
-    <div class="logo">H</div>
-    <h1>دعوت‌نامه HAMI</h1>
-    <p>
-      شما برای اتصال به برنامه HAMI دعوت شده‌اید.
-      برای ادامه، دعوت‌نامه را در برنامه باز کنید.
-    </p>
-    <a class="button" id="openApp" href="#">باز کردن در HAMI</a>
-    <div class="note" id="message">
-      این دعوت‌نامه فقط برای اتصال تأییدشده قابل استفاده است.
+  <a id="photoLink" href="#" aria-label="دعوت HAMI">
+    <img id="invitePhoto" alt="دعوت HAMI">
+  </a>
+
+  <div id="dialog" hidden>
+    <div class="panel">
+      <p id="message"></p>
+      <div class="actions" id="actions">
+        <button id="approve">تأیید اتصال</button>
+        <button id="reject">رد درخواست</button>
+      </div>
+      <div class="actions" id="closeArea" hidden>
+        <button id="close">بستن</button>
+      </div>
     </div>
-  </main>
+  </div>
 
   <script>
-    const token = new URLSearchParams(location.search).get("token");
-    const button = document.getElementById("openApp");
-    const message = document.getElementById("message");
+    const SUPABASE_URL = "https://ltkflewovjvfqfiabklx.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_o4XcgPgw7P3oxVZdXGBHAw_pSzbdgMT";
 
-    if (token) {
-      button.href = "hami://invite/" + encodeURIComponent(token);
+    const params = new URLSearchParams(location.search);
+    const token = params.get("token") || "";
+    const webMode = params.get("web") === "1";
+
+    const photoLink = document.getElementById("photoLink");
+    const photo = document.getElementById("invitePhoto");
+    const dialog = document.getElementById("dialog");
+    const message = document.getElementById("message");
+    const actions = document.getElementById("actions");
+    const closeArea = document.getElementById("closeArea");
+    const approve = document.getElementById("approve");
+    const reject = document.getElementById("reject");
+    const close = document.getElementById("close");
+
+    let requestId = "";
+    let busy = false;
+
+    function showDialog(text, buttons = false) {
+      message.textContent = text;
+      actions.hidden = !buttons;
+      closeArea.hidden = buttons;
+      dialog.hidden = false;
+    }
+
+    function showResult(text) {
+      showDialog(text, false);
+    }
+
+    async function api(url, body, accessToken) {
+      const headers = {
+        "apikey": SUPABASE_KEY,
+        "Content-Type": "application/json"
+      };
+
+      if (accessToken) {
+        headers.Authorization = "Bearer " + accessToken;
+      }
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body)
+      });
+
+      const raw = await response.text();
+      let data;
+
+      try { data = JSON.parse(raw); }
+      catch (_) { data = raw; }
+
+      if (!response.ok) {
+        const detail = data && typeof data === "object"
+          ? (data.message || data.msg || data.error_description || data.error)
+          : data;
+        throw new Error(detail || "پاسخ سرور معتبر نیست.");
+      }
+
+      return data;
+    }
+
+    async function respond(accepted) {
+      if (busy || !requestId) return;
+      busy = true;
+      approve.disabled = true;
+      reject.disabled = true;
+
+      showDialog("در حال ثبت پاسخ...");
+
+      try {
+        const result = await api(
+          SUPABASE_URL + "/rest/v1/rpc/hami_respond_connection_request",
+          {
+            p_request_id: requestId,
+            p_approve: accepted
+          },
+          window.hamiAccessToken
+        );
+
+        showResult(
+          accepted
+            ? "درخواست اتصال تأیید شد."
+            : "درخواست اتصال رد شد."
+        );
+      } catch (error) {
+        showResult("ثبت پاسخ انجام نشد: " + (error.message || "خطای نامشخص"));
+      }
+    }
+
+    async function beginWebFlow() {
+      if (busy) return;
+      busy = true;
+
+      if (!/^[A-Za-z0-9_-]{40,50}$/.test(token)) {
+        showResult("لینک دعوت معتبر نیست.");
+        return;
+      }
+
+      showDialog("در حال بررسی دعوت‌نامه...");
+
+      try {
+        const auth = await api(
+          SUPABASE_URL + "/auth/v1/signup",
+          {},
+          null
+        );
+
+        if (!auth || !auth.access_token) {
+          throw new Error("ورود ناشناس به سرور انجام نشد.");
+        }
+
+        window.hamiAccessToken = auth.access_token;
+
+        const digest = await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(token)
+        );
+
+        const hash = Array.from(new Uint8Array(digest))
+          .map(b => b.toString(16).padStart(2, "0"))
+          .join("");
+
+        const used = await api(
+          SUPABASE_URL + "/rest/v1/rpc/hami_use_invite",
+          { p_code_hash: hash },
+          auth.access_token
+        );
+
+        requestId = typeof used === "string"
+          ? used
+          : (used && used.request_id) || "";
+
+        if (!requestId) {
+          throw new Error("شناسه درخواست از سرور دریافت نشد.");
+        }
+
+        busy = false;
+        showDialog(
+          "درخواست اتصال دریافت شد. آیا با اتصال این دستگاه به والد موافقی؟",
+          true
+        );
+
+      } catch (error) {
+        busy = false;
+        showResult("اتصال انجام نشد: " + (error.message || "خطای نامشخص"));
+      }
+    }
+
+    photo.src = "https://picsum.photos/seed/" +
+      encodeURIComponent(token || "hami-invalid") + "/1200/2000";
+
+    if (token && !webMode) {
+      const fallback = new URL(location.href);
+      fallback.searchParams.set("web", "1");
+
+      photoLink.href =
+        "intent://invite/" + encodeURIComponent(token) +
+        "#Intent;scheme=hami;package=com.hami.app;" +
+        "S.browser_fallback_url=" +
+        encodeURIComponent(fallback.toString()) + ";end";
+
     } else {
-      button.style.opacity = "0.5";
-      button.style.pointerEvents = "none";
-      message.textContent = "کد دعوت در این لینک پیدا نشد.";
+      photoLink.href = "#";
+    }
+
+    photoLink.addEventListener("click", event => {
+      if (webMode) {
+        event.preventDefault();
+      } else if (!token) {
+        event.preventDefault();
+        showResult("لینک دعوت معتبر نیست.");
+      }
+    });
+
+    approve.addEventListener("click", () => respond(true));
+    reject.addEventListener("click", () => respond(false));
+    close.addEventListener("click", () => {
+      dialog.hidden = true;
+    });
+
+    if (webMode) {
+      beginWebFlow();
     }
   </script>
 </body>
