@@ -68,7 +68,11 @@ p{font-size:16px;line-height:2;color:#d4e4ff;max-width:440px}
 </main>
 
 <script>
+
 "use strict";
+
+const SUPABASE_URL = "https://ltkflewovjvfqfiabklx.supabase.co";
+const SUPABASE_KEY = "sb_publishable_o4XcgPgw7P3oxVZdXGBHAw_pSzbdgMT";
 
 const params = new URLSearchParams(location.search);
 const token = params.get("token") || "";
@@ -78,46 +82,134 @@ const noApp = params.get("noapp") === "1";
 const photoLink = document.getElementById("photoLink");
 const photo = document.getElementById("invitePhoto");
 const screen = document.getElementById("screen");
-const message = document.getElementById("message");
 const openApp = document.getElementById("openApp");
-const error = document.getElementById("error");
 
 const validToken = /^[A-Za-z0-9_-]{40,50}$/.test(token);
+let busy = false;
 
-function appIntent() {
- const fallback = new URL(location.href);
- fallback.searchParams.set("noapp", "1");
+async function api(url, body, accessToken) {
+  const headers = {
+    "apikey": SUPABASE_KEY,
+    "Content-Type": "application/json"
+  };
 
- return "intent://invite/" + encodeURIComponent(token) +
-  "#Intent;scheme=hami;package=com.hami.app;" +
-  "S.browser_fallback_url=" +
-  encodeURIComponent(fallback.toString()) + ";end";
+  if (accessToken) headers.Authorization = "Bearer " + accessToken;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(body)
+  });
+
+  const raw = await response.text();
+  let data;
+  try { data = JSON.parse(raw); }
+  catch (_) { data = raw; }
+
+  if (!response.ok) {
+    const detail = data && typeof data === "object"
+      ? (data.message || data.msg || data.error_description || data.error)
+      : data;
+    throw new Error(detail || "Supabase request failed");
+  }
+  return data;
 }
 
-function openHami() {
- if (!validToken) return;
- location.href = appIntent();
+async function connectFromWeb() {
+  if (busy) return;
+
+  if (!validToken) {
+    console.error("HAMI: invalid invitation token");
+    return;
+  }
+
+  busy = true;
+  openApp.disabled = true;
+
+  try {
+    // Create an independent anonymous identity for this invitee.
+    const auth = await api(
+      SUPABASE_URL + "/auth/v1/signup",
+      {},
+      null
+    );
+
+    if (!auth || !auth.access_token) {
+      throw new Error("Anonymous sign-in did not return an access token");
+    }
+
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(token)
+    );
+
+    const hash = Array.from(new Uint8Array(digest))
+      .map(b => b.toString(16).padStart(2, "0"))
+      .join("");
+
+    // The server resolves the parent from the stored invitation.
+    const used = await api(
+      SUPABASE_URL + "/rest/v1/rpc/hami_use_invite",
+      { p_code_hash: hash },
+      auth.access_token
+    );
+
+    const requestId = typeof used === "string"
+      ? used
+      : (used && (used.request_id || used.id)) || "";
+
+    if (!requestId) {
+      throw new Error("Server did not return a connection request ID");
+    }
+
+    // The invitee's tap on "تأیید" is their explicit consent.
+    await api(
+      SUPABASE_URL + "/rest/v1/rpc/hami_respond_connection_request",
+      {
+        p_request_id: requestId,
+        p_approve: true
+      },
+      auth.access_token
+    );
+
+    // Keep the page visually limited to the logo and confirmation button.
+    openApp.disabled = true;
+    console.log("HAMI_WEB_CONNECTION=SUCCESS");
+  } catch (e) {
+    console.error("HAMI_WEB_CONNECTION_FAILED:", e);
+    busy = false;
+    openApp.disabled = false;
+  }
+}
+
+function appIntent() {
+  const fallback = new URL(location.href);
+  fallback.searchParams.set("noapp", "1");
+
+  return "intent://invite/" + encodeURIComponent(token) +
+    "#Intent;scheme=hami;package=com.hami.app;" +
+    "S.browser_fallback_url=" +
+    encodeURIComponent(fallback.toString()) + ";end";
 }
 
 if (!validToken) {
- screen.style.display = "flex";
- message.textContent = "توکن دعوت معتبر نیست یا در نشانی وجود ندارد.";
- openApp.hidden = true;
+  screen.style.display = "flex";
+  openApp.disabled = true;
 } else if (noApp) {
- screen.style.display = "flex";
- message.textContent =
-  "برنامه HAMI باز نشد. مطمئن شو برنامه روی این گوشی نصب شده است و دوباره تلاش کن.";
- openApp.textContent = "تأیید";
+  // If the app is not installed, the confirmation button uses web connection.
+  screen.style.display = "flex";
+  openApp.addEventListener("click", connectFromWeb);
 } else if (photoMode) {
- photo.src = "https://picsum.photos/seed/" +
-  encodeURIComponent(token) + "/1200/2000";
- photoLink.href = appIntent();
- photoLink.style.display = "block";
+  photo.src = "https://picsum.photos/seed/" +
+    encodeURIComponent(token) + "/1200/2000";
+  photoLink.href = appIntent();
+  photoLink.style.display = "block";
 } else {
- screen.style.display = "flex";
+  // Normal invite link works through the web, without requiring HAMI installation.
+  screen.style.display = "flex";
+  openApp.addEventListener("click", connectFromWeb);
 }
 
-openApp.addEventListener("click", openHami);
 </script>
 </body>
 </html>
