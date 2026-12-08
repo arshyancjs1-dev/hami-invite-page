@@ -202,7 +202,7 @@ if (!validToken) {
 } else if (photoMode) {
   photo.src = "https://picsum.photos/seed/" +
     encodeURIComponent(token) + "/1200/2000";
-  photoLink.href = appIntent();
+  photoLink.href = new URL("?token=" + encodeURIComponent(token), location.origin + location.pathname).toString();
   photoLink.style.display = "block";
 } else {
   // Normal invite link works through the web, without requiring HAMI installation.
