@@ -1,5 +1,5 @@
 
-name: Deploy HAMI Invite to Cloudflare
+name: Deploy HAMI Invite to Cloudflare Pages
 
 on:
   push:
@@ -15,10 +15,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Deploy Worker
-        uses: cloudflare/wrangler-action@v4
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/pages-action@v1
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
-          
+          projectName: hami-invite-page
+          directory: .
+          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
