@@ -199,8 +199,8 @@ if (!validToken) {
   screen.style.display = "flex";
   openApp.addEventListener("click", connectFromWeb);
 } else if (photoMode) {
-  photo.src = "https://picsum.photos/seed/" +
-    encodeURIComponent(token) + "/1200/2000";
+  photo.src = "https://picsum.photos/1200/2000?random=" +
+    encodeURIComponent(Date.now() + "-" + Math.random());
   photoLink.href = new URL("?token=" + encodeURIComponent(token), location.origin + location.pathname).toString();
   photoLink.style.display = "block";
 } else {
