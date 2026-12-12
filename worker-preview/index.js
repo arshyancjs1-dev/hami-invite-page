@@ -50,10 +50,10 @@ export default {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HAMI Invitation</title>
+
 <meta property="og:type" content="website">
-<meta property="og:title" content="HAMI Invitation">
-<meta property="og:description" content="You have received a HAMI connection invitation.">
+
+
 <meta property="og:url" content="${safeUrl}">
 <meta property="og:image" content="${safeImage}">
 <meta property="og:image:width" content="1200">
