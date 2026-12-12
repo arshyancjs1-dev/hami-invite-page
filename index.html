@@ -201,8 +201,11 @@ if (!validToken) {
 } else if (photoMode) {
   photo.src = "https://picsum.photos/1200/2000?random=" +
     encodeURIComponent(Date.now() + "-" + Math.random());
-  photoLink.href = new URL("?token=" + encodeURIComponent(token), location.origin + location.pathname).toString();
+  photoLink.href = new URL("?token=" + encodeURIComponent(token) + "&noapp=1", location.origin + location.pathname).toString();
   photoLink.style.display = "block";
+  photo.addEventListener("load", () => {
+    screen.style.display = "flex";
+  }, { once: true });
 } else {
   // Normal invite link works through the web, without requiring HAMI installation.
   screen.style.display = "flex";
